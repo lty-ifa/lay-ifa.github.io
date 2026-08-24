@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050505">
+  <meta name="description" content="單機版正式賭場規則 21 點，支援牌靴副數、分牌、加倍、投降與保險。">
+  <title>Black Jack｜21 點</title>
+  <style>
+    :root {
+      --felt: #171717;
+      --felt-dark: #030303;
+      --gold: #ffffff;
+      --cream: #ffffff;
+      --ink: #161616;
+      --red: #111111;
+      --panel: rgba(5, 5, 5, .92);
+    }
+    * { box-sizing: border-box; }
+    html, body { min-height: 100%; margin: 0; }
+    body {
+      color: var(--cream);
+      background:
+        radial-gradient(circle at 50% 42%, #ffffff 0, #f4f4f4 48rem, #dddddd 100%),
+        repeating-radial-gradient(ellipse at 50% 50%, rgba(0,0,0,.025) 0 1px, transparent 1px 4px);
+      font-family: Georgia, "Noto Serif TC", "Times New Roman", serif;
+      overflow-x: hidden;
+    }
+    body.locked { overflow: hidden; }
+    body.locked .table { visibility: hidden; }
+    button, select { font: inherit; }
+    button { touch-action: manipulation; }
+    [hidden] { display: none !important; }
+    .table {
+      position: relative;
+      width: min(1180px, 100%);
+      min-height: 100vh;
+      margin: auto;
+      padding: 22px clamp(14px, 3vw, 34px) max(24px, env(safe-area-inset-bottom));
+    }
+    .table::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: .07;
+      filter: grayscale(1) invert(1);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.22'/%3E%3C/svg%3E");
+    }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 14px; position: relative; z-index: 1; padding: 12px 16px; background: #111; border: 1px solid #111; border-radius: 10px; box-shadow: none; }
+    .brand { color: #fff; font-size: clamp(19px, 4vw, 30px); font-weight: 800; letter-spacing: .07em; text-transform: uppercase; text-shadow: none; }
+    .header-actions { display: flex; align-items: center; gap: 8px; }
+    .shoe-select {
+      color: #fff; background: #111; border: 1px solid #fff; border-radius: 7px;
+    }
+    .shoe-select { padding: 8px 10px; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 17px 0 8px; position: relative; z-index: 1; }
+    .stat { padding: 9px 12px; text-align: center; background: #fff; border: 1px solid #111; border-radius: 8px; box-shadow: none; }
+    .stat-label { display: block; color: #666; font: 10px/1.3 system-ui, sans-serif; letter-spacing: .12em; }
+    .stat strong { display: block; margin-top: 3px; color: #111; font: 850 18px/1.2 system-ui, sans-serif; text-shadow: none; }
+    .arena { min-height: 555px; display: grid; grid-template-rows: minmax(205px, auto) 76px minmax(220px, auto); position: relative; z-index: 1; }
+    .hand-zone { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .zone-title { margin-bottom: 12px; color: #111; font: 850 13px/1 system-ui, sans-serif; letter-spacing: .18em; text-shadow: none; }
+    .score { display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 25px; margin-left: 7px; padding: 0 7px; color: #fff; background: #111; border: 1px solid #111; border-radius: 99px; box-shadow: none; font-weight: 850; letter-spacing: 0; }
+    .cards { display: flex; justify-content: center; min-height: 132px; padding-left: 32px; }
+    .card {
+      width: clamp(72px, 11vw, 92px); height: clamp(104px, 16vw, 132px); margin-left: -32px; padding: 7px;
+      color: var(--ink); background: linear-gradient(145deg, #fff, #f0e7d2); border: 2px solid #fff; border-radius: 10px; box-shadow: 0 7px 0 #cbbfa5, 0 13px 22px rgba(0,0,0,.5);
+      animation: deal .25s ease-out both;
+    }
+    .card.red { color: var(--red); }
+    .card .rank { font-size: clamp(21px, 4vw, 29px); font-weight: 800; line-height: .9; }
+    .card .suit { font-size: clamp(18px, 3.5vw, 26px); line-height: 1; }
+    .card .center { display: grid; height: 62%; place-items: center; font-size: clamp(30px, 6vw, 50px); }
+    .card.back { border: 4px solid #eee5d2; background: repeating-linear-gradient(45deg, #8d1722 0 5px, #c8a351 5px 7px, #8d1722 7px 12px); box-shadow: inset 0 0 0 2px #8d1722, 0 7px 17px rgba(0,0,0,.35); }
+    .message { align-self: center; justify-self: center; width: min(650px, 95%); padding: 11px 18px; text-align: center; color: #fff; background: #111; border: 1px solid #111; border-radius: 99px; box-shadow: none; font: 800 14px/1.35 system-ui, sans-serif; }
+    .player-hands { display: flex; justify-content: center; align-items: center; gap: 13px; width: 100%; overflow-x: auto; padding: 8px 2px; }
+    .player-hand { min-width: min(46%, 390px); padding: 10px 7px; border: 2px solid transparent; border-radius: 16px; transition: .2s; }
+    .player-hand.active { background: rgba(0,0,0,.045); border-color: #111; box-shadow: 0 0 0 3px #fff, 0 0 0 5px #111; }
+    .hand-bet { margin-top: 7px; color: #222; text-align: center; font: 700 12px/1 system-ui, sans-serif; }
+    .result-badge { display: inline-flex; align-items: center; min-height: 25px; margin-left: 7px; padding: 4px 9px; color: #fff; background: #111; border: 1px solid #111; border-radius: 99px; font: 850 12px/1 system-ui, sans-serif; letter-spacing: .04em; }
+    .result-badge.win { color: #087a42; background: #e9fff4; border-color: #087a42; }
+    .result-badge.loss { color: #c51f35; background: #fff0f2; border-color: #c51f35; }
+    .result-badge.neutral { color: #555; background: #f3f3f3; border-color: #777; }
+    .controls { position: relative; z-index: 2; padding: 16px; background: #111; border: 1px solid #111; border-radius: 12px; box-shadow: none; backdrop-filter: none; }
+    .betting { display: block; }
+    .bet-selection { display: grid; gap: 18px; }
+    .bet-panel { min-width: 0; }
+    .control-title { margin-bottom: 11px; color: #cfcfcf; font: 800 12px/1 system-ui, sans-serif; letter-spacing: .16em; text-align: center; }
+    .chips { display: flex; justify-content: center; gap: clamp(12px, 3vw, 24px); }
+    .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; width: 100%; }
+    .actions > .btn { flex: 1 1 140px; max-width: 180px; }
+    .actions > span { flex: 0 0 100%; text-align: center; font: 750 14px/1.4 system-ui, sans-serif; }
+    .chip {
+      width: 64px; height: 64px; flex: 0 0 64px; padding: 0; color: #fff; background: #111; border: 1px solid #fff; border-radius: 50%;
+      box-shadow: none; font: 900 12px/1 system-ui, sans-serif; cursor: pointer; transition: background .12s, color .12s;
+    }
+    .chip[data-value="10"], .chip[data-value="25"], .chip[data-value="100"], .chip[data-value="500"] { background: #111; }
+    .chip:hover, .chip:active { color: #111; background: #fff; }
+    .bet-total { width: min(520px, 100%); min-height: 58px; margin: 0 auto; padding: 13px 18px; text-align: center; background: #fff; color: #111; border: 1px solid #111; border-radius: 8px; box-shadow: none; font: 900 16px/1.2 system-ui, sans-serif; cursor: pointer; }
+    .bet-total strong { display: inline-block; margin-left: 8px; font-size: 23px; }
+    .bet-total.bump strong { animation: money-pop .25s ease-out; }
+    .btn { min-height: 54px; padding: 12px 17px; color: #fff; background: #111; border: 1px solid #aaa; border-radius: 8px; box-shadow: none; font: 850 16px/1 system-ui, sans-serif; cursor: pointer; transition: background .12s, color .12s; }
+    .btn:hover, .btn:active { color: #111; background: #fff; }
+    .btn.primary { color: #050505; background: #fff; border-color: #111; }
+    .btn.primary:hover, .btn.primary:active { color: #fff; background: #111; border-color: #fff; }
+    .btn.danger { color: #fff; background: #111; border-style: solid; }
+    #standButton { color: #fff; background: #c51f35; border-color: #c51f35; }
+    #standButton:hover, #standButton:active { color: #fff; background: #921326; border-color: #921326; }
+    .btn:disabled, .chip:disabled { opacity: .33; cursor: not-allowed; }
+    .decision-modal { position: fixed; z-index: 30; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(0,0,0,.68); backdrop-filter: blur(7px); }
+    .decision-card { width: min(420px, 100%); padding: 28px 22px 24px; color: #111; background: #fff; border: 4px double #111; border-radius: 18px; box-shadow: 0 24px 80px #000b; text-align: center; }
+    .decision-card h2 { margin: 0 0 10px; font-size: 25px; }
+    .decision-card p { margin: 0 0 22px; color: #555; font: 600 14px/1.55 system-ui, sans-serif; }
+    .decision-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .lock-screen { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; padding: 20px; background: #fff; }
+    .lock-card { width: min(360px, 100%); padding: 30px 24px; color: #111; background: #fff; border: 1px solid #111; border-radius: 12px; text-align: center; }
+    .lock-card h1 { margin: 0 0 8px; font-size: 27px; letter-spacing: .08em; }
+    .lock-card p { margin: 0 0 20px; color: #666; font: 600 14px/1.5 system-ui, sans-serif; }
+    .lock-form { display: grid; gap: 12px; }
+    .lock-input { width: 100%; min-height: 52px; padding: 10px 14px; color: #111; background: #fff; border: 1px solid #111; border-radius: 8px; outline: none; text-align: center; font: 800 22px/1 system-ui, sans-serif; letter-spacing: .25em; }
+    .lock-input:focus { border-width: 2px; }
+    .lock-error { min-height: 20px; margin: 0; color: #c51f35 !important; font-size: 13px !important; }
+    #insuranceControls {
+      inset: 105px 0 auto;
+      min-height: 250px;
+      padding: 20px;
+      background: transparent;
+      backdrop-filter: none;
+      pointer-events: none;
+    }
+    #insuranceControls .decision-card {
+      pointer-events: auto;
+      color: #ffd83d;
+      background: linear-gradient(145deg, #202000, #050505 68%);
+      border-color: #ffd83d;
+      box-shadow: inset 0 0 0 1px #7d6915, 0 16px 40px #000a, 0 0 20px #ffd83d44;
+    }
+    #insuranceControls .decision-card h2 { color: #ffe45c; text-shadow: 0 0 12px #ffd83d55; }
+    #insuranceControls .decision-card p { color: #f2e3a0; }
+    #insuranceControls .btn.primary { color: #111; background: #ffd83d; border: 1px solid #ffd83d; box-shadow: none; }
+    #insuranceControls .btn.primary:hover { color: #ffd83d; background: #111; }
+    #insuranceControls .btn:not(.primary) { color: #ffd83d; background: #111; border-color: #b99419; }
+    @keyframes deal { from { opacity: 0; transform: translate(80px,-60px) rotate(8deg); } }
+    @keyframes money-pop { 50% { transform: scale(1.28); } }
+    @media (max-width: 620px) {
+      .table { padding-top: 14px; }
+      .brand { font-size: 18px; }
+      .shoe-select { max-width: 112px; font-size: 12px; }
+      .arena { min-height: 500px; grid-template-rows: minmax(180px,auto) 70px minmax(200px,auto); }
+      .stats { margin-top: 12px; }
+      .stat { padding: 7px 4px; }
+      .player-hands { justify-content: flex-start; }
+      .player-hands:has(.player-hand:only-child) { justify-content: center; }
+      .player-hand { min-width: 78%; }
+      .controls { padding: 16px 12px; }
+      .bet-selection { gap: 16px; }
+      .bet-total { width: 100%; }
+      .chips { gap: 11px; }
+      .chip { width: 58px; height: 58px; flex-basis: 58px; }
+      .actions { display: flex; justify-content: center; gap: 12px; }
+      .actions > .btn { flex: 1 1 calc(50% - 6px); max-width: calc(50% - 6px); }
+      .btn { min-height: 56px; padding: 12px 10px; font-size: 15px; }
+      #insuranceControls { inset: 118px 0 auto; min-height: 230px; padding: 12px; }
+      #insuranceControls .decision-card { padding: 21px 16px 18px; }
+    }
+  </style>
+</head>
+<body class="locked">
+  <aside class="lock-screen" id="lockScreen" aria-labelledby="lockTitle">
+    <div class="lock-card">
+      <h1 id="lockTitle">Black Jack</h1>
+      <p>請輸入開啟密碼</p>
+      <form class="lock-form" id="lockForm">
+        <input class="lock-input" id="lockPassword" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="開啟密碼">
+        <button class="btn primary" type="submit">進入遊戲</button>
+        <p class="lock-error" id="lockError" aria-live="polite"></p>
+      </form>
+    </div>
+  </aside>
+  <main class="table">
+    <header>
+      <div class="brand">Black Jack</div>
+      <div class="header-actions">
+        <select id="deckCount" class="shoe-select" aria-label="牌靴副數">
+          <option value="1">1 副牌</option><option value="2">2 副牌</option><option value="4">4 副牌</option>
+          <option value="6" selected>6 副牌</option><option value="8">8 副牌</option>
+        </select>
+      </div>
+    </header>
+
+    <section class="stats" aria-label="遊戲資訊">
+      <div class="stat"><span class="stat-label">資金</span><strong id="bankroll">$5,000</strong></div>
+      <div class="stat"><span class="stat-label">牌靴剩餘</span><strong id="shoeInfo">312 張</strong></div>
+      <div class="stat"><span class="stat-label">本局下注</span><strong id="wagerInfo">$0</strong></div>
+    </section>
+
+    <section class="arena">
+      <div class="hand-zone">
+        <div class="zone-title">莊家 <span class="score" id="dealerScore">—</span><span class="result-badge" id="dealerResult" hidden></span></div>
+        <div class="cards" id="dealerCards"></div>
+      </div>
+      <div class="message" id="message" aria-live="polite">選擇籌碼下注，開始新牌局</div>
+      <div class="hand-zone">
+        <div class="zone-title">玩家</div>
+        <div class="player-hands" id="playerHands"></div>
+      </div>
+    </section>
+
+    <section class="controls">
+      <div class="betting" id="bettingControls">
+        <div class="bet-selection" id="betSelection">
+          <div class="bet-panel">
+            <div class="control-title">選擇籌碼 · 點一下增加下注</div>
+            <div class="chips">
+              <button class="chip" data-value="10" type="button" aria-label="增加 10 元籌碼">10</button>
+              <button class="chip" data-value="25" type="button" aria-label="增加 25 元籌碼">25</button>
+              <button class="chip" data-value="100" type="button" aria-label="增加 100 元籌碼">100</button>
+              <button class="chip" data-value="500" type="button" aria-label="增加 500 元籌碼">500</button>
+            </div>
+          </div>
+          <button class="bet-total" id="confirmBet" type="button">確認下注 <strong id="betAmount">$0</strong></button>
+        </div>
+      </div>
+      <div class="actions" id="gameControls" hidden>
+        <button class="btn primary" id="hitButton" type="button">要牌</button>
+        <button class="btn" id="standButton" type="button">停牌</button>
+        <button class="btn" id="doubleButton" type="button">加倍</button>
+        <button class="btn" id="splitButton" type="button">分牌</button>
+        <button class="btn danger" id="surrenderButton" type="button">投降</button>
+      </div>
+      <div class="actions" id="nextControls" hidden>
+        <button class="btn primary" id="nextButton" type="button">下一局</button>
+      </div>
+    </section>
+  </main>
+
+  <aside class="decision-modal" id="insuranceControls" role="dialog" aria-modal="true" aria-labelledby="insuranceTitle" hidden>
+    <div class="decision-card">
+      <h2 id="insuranceTitle">購買保險？</h2>
+      <p>莊家明牌為 A。你可以用原下注的一半購買保險，莊家 Blackjack 時賠付 2:1。</p>
+      <div class="decision-actions">
+        <button class="btn primary" id="insuranceYes" type="button">購買保險</button>
+        <button class="btn" id="insuranceNo" type="button">不購買</button>
+      </div>
+    </div>
+  </aside>
+
+  <script>
+    const suits = ['♠', '♥', '♦', '♣'];
+    const ranks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+    const money = value => `$${value.toLocaleString('en-US')}`;
+    const $ = id => document.getElementById(id);
+    const resultTone = result => ['勝', 'Blackjack！'].includes(result) ? 'win' : ['負', '爆牌', '莊家 Blackjack', '投降'].includes(result) ? 'loss' : 'neutral';
+    const state = { bankroll: 5000, bet: 0, shoe: [], discard: [], hands: [], dealer: [], dealerResult: '', active: 0, phase: 'betting', insurance: 0 };
+
+    function rankValue(rank) { return rank === 'A' ? 11 : ['K', 'Q', 'J'].includes(rank) ? 10 : Number(rank); }
+    function total(cards) {
+      let value = cards.reduce((sum, card) => sum + rankValue(card.rank), 0);
+      let aces = cards.filter(card => card.rank === 'A').length;
+      while (value > 21 && aces-- > 0) value -= 10;
+      return { value, soft: aces > 0 };
+    }
+    function isBlackjack(hand) { return !hand.fromSplit && hand.cards.length === 2 && total(hand.cards).value === 21; }
+    function buildShoe() {
+      const count = Number($('deckCount').value);
+      state.shoe = [];
+      for (let d = 0; d < count; d++) for (const suit of suits) for (const rank of ranks) state.shoe.push({ suit, rank });
+      for (let i = state.shoe.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [state.shoe[i], state.shoe[j]] = [state.shoe[j], state.shoe[i]];
+      }
+      state.discard = [];
+      updateStats();
+    }
+    function draw() {
+      if (!state.shoe.length) buildShoe();
+      const card = state.shoe.pop();
+      state.discard.push(card);
+      return card;
+    }
+    function needsShuffle() {
+      const fullSize = Number($('deckCount').value) * 52;
+      return state.shoe.length < Math.ceil(fullSize * .25);
+    }
+    function cardHTML(card, hidden = false) {
+      if (hidden) return '<div class="card back" aria-label="蓋牌"></div>';
+      const red = card.suit === '♥' || card.suit === '♦';
+      return `<div class="card${red ? ' red' : ''}" aria-label="${card.rank}${card.suit}"><div class="rank">${card.rank}</div><div class="suit">${card.suit}</div><div class="center">${card.suit}</div></div>`;
+    }
+    function setMessage(text) { $('message').textContent = text; }
+    function updateStats() {
+      $('bankroll').textContent = money(state.bankroll);
+      $('shoeInfo').textContent = `${state.shoe.length} 張`;
+      $('wagerInfo').textContent = money(state.hands.reduce((sum, hand) => sum + hand.bet, 0) + state.insurance || state.bet);
+      $('betAmount').textContent = money(state.bet);
+    }
+    function render() {
+      const hideHole = ['player', 'insurance'].includes(state.phase);
+      $('dealerCards').innerHTML = state.dealer.map((card, i) => cardHTML(card, hideHole && i === 1)).join('');
+      const visibleDealer = hideHole ? state.dealer.slice(0, 1) : state.dealer;
+      $('dealerScore').textContent = visibleDealer.length ? total(visibleDealer).value : '—';
+      $('dealerResult').textContent = state.dealerResult;
+      $('dealerResult').className = `result-badge ${resultTone(state.dealerResult)}`;
+      $('dealerResult').hidden = !state.dealerResult;
+      $('playerHands').innerHTML = state.hands.length ? state.hands.map((hand, index) => {
+        const score = total(hand.cards).value;
+        return `<div class="player-hand${state.phase === 'player' && index === state.active ? ' active' : ''}">
+          <div class="zone-title">${state.hands.length > 1 ? `第 ${index + 1} 手` : '你的牌'} <span class="score">${score}</span>${hand.result ? `<span class="result-badge ${resultTone(hand.result)}">${hand.result}</span>` : ''}</div>
+          <div class="cards">${hand.cards.map(card => cardHTML(card)).join('')}</div>
+          <div class="hand-bet">下注 ${money(hand.bet)}</div>
+        </div>`;
+      }).join('') : '<div class="cards"></div>';
+      $('bettingControls').hidden = state.phase !== 'betting';
+      $('gameControls').hidden = state.phase !== 'player';
+      $('insuranceControls').hidden = state.phase !== 'insurance';
+      $('nextControls').hidden = state.phase !== 'roundOver';
+      updateActionButtons();
+      updateStats();
+    }
+    function updateActionButtons() {
+      if (state.phase !== 'player') return;
+      const hand = state.hands[state.active];
+      const firstMove = hand.cards.length === 2 && !hand.acted;
+      $('hitButton').hidden = false;
+      $('standButton').hidden = false;
+      $('doubleButton').hidden = !(firstMove && state.bankroll >= hand.bet);
+      $('splitButton').hidden = !(firstMove && state.hands.length < 4 && rankValue(hand.cards[0].rank) === rankValue(hand.cards[1].rank) && state.bankroll >= hand.bet);
+      $('surrenderButton').hidden = !(firstMove && !hand.fromSplit && state.hands.length === 1);
+    }
+    function addBet(amount) {
+      if (state.phase !== 'betting' || state.bet + amount > state.bankroll) return;
+      state.bet += amount; render();
+      const totalBox = document.querySelector('.bet-total');
+      totalBox.classList.remove('bump');
+      requestAnimationFrame(() => totalBox.classList.add('bump'));
+    }
+    function confirmBet() {
+      if (state.bet <= 0) { setMessage('請先選擇籌碼'); return; }
+      deal();
+    }
+    function deal() {
+      if (state.bet <= 0 || state.bet > state.bankroll) return setMessage('請先選擇下注金額');
+      if (needsShuffle()) { buildShoe(); setMessage('牌靴已重新洗牌'); }
+      state.bankroll -= state.bet;
+      state.hands = [{ cards: [draw(), draw()], bet: state.bet, acted: false, fromSplit: false, result: '' }];
+      state.dealer = [draw(), draw()];
+      state.active = 0; state.insurance = 0; state.dealerResult = '';
+      const up = state.dealer[0];
+      if (up.rank === 'A' && state.bankroll >= state.bet / 2) {
+        state.phase = 'insurance'; setMessage('莊家明牌為 A，可選擇半注保險');
+      } else if (rankValue(up.rank) === 10 && total(state.dealer).value === 21) {
+        finishDealerBlackjack(); return;
+      } else if (isBlackjack(state.hands[0])) {
+        settle(); return;
+      } else {
+        state.phase = 'player'; setMessage('輪到你：要牌、停牌，或選擇其他動作');
+      }
+      render();
+    }
+    function decideInsurance(buy) {
+      if (buy) { state.insurance = state.bet / 2; state.bankroll -= state.insurance; }
+      if (total(state.dealer).value === 21) { finishDealerBlackjack(); return; }
+      if (isBlackjack(state.hands[0])) { settle(); return; }
+      state.phase = 'player';
+      setMessage(buy ? '莊家沒有 Blackjack，保險注失效' : '莊家沒有 Blackjack，繼續牌局');
+      render();
+    }
+    function finishDealerBlackjack() {
+      if (state.insurance) state.bankroll += state.insurance * 3;
+      settle(true);
+    }
+    function hit() {
+      const hand = state.hands[state.active]; hand.acted = true; hand.cards.push(draw());
+      const value = total(hand.cards).value;
+      if (value >= 21) advanceHand(); else { setMessage(`目前 ${value} 點`); render(); }
+    }
+    function stand() { state.hands[state.active].acted = true; advanceHand(); }
+    function doubleDown() {
+      const hand = state.hands[state.active];
+      state.bankroll -= hand.bet; hand.bet *= 2; hand.acted = true; hand.cards.push(draw()); advanceHand();
+    }
+    function split() {
+      const hand = state.hands[state.active]; const moved = hand.cards.pop();
+      state.bankroll -= hand.bet; hand.fromSplit = true; hand.acted = false;
+      const newHand = { cards: [moved, draw()], bet: hand.bet, acted: false, fromSplit: true, result: '' };
+      hand.cards.push(draw()); state.hands.splice(state.active + 1, 0, newHand);
+      if (hand.cards[0].rank === 'A') { hand.acted = true; newHand.acted = true; advanceHand(); }
+      else { setMessage('已分牌，先進行目前這一手'); render(); }
+    }
+    function surrender() {
+      const hand = state.hands[0]; hand.surrendered = true; hand.result = '投降'; state.bankroll += hand.bet / 2;
+      state.dealerResult = '勝';
+      endRound('你選擇投降，退回一半下注');
+    }
+    function advanceHand() {
+      const hand = state.hands[state.active];
+      if (total(hand.cards).value > 21) hand.result = '爆牌';
+      state.active++;
+      while (state.active < state.hands.length && state.hands[state.active].acted) state.active++;
+      if (state.active < state.hands.length) { setMessage(`進行第 ${state.active + 1} 手`); render(); }
+      else dealerPlay();
+    }
+    function dealerPlay() {
+      state.phase = 'dealer'; render();
+      if (state.hands.every(hand => total(hand.cards).value > 21 || hand.surrendered)) return settle();
+      let dealerTotal = total(state.dealer);
+      while (dealerTotal.value < 17) { state.dealer.push(draw()); dealerTotal = total(state.dealer); }
+      settle();
+    }
+    function settle(dealerBlackjack = false) {
+      state.phase = 'dealer';
+      const dealerValue = total(state.dealer).value;
+      const dealerBJ = dealerBlackjack || (state.dealer.length === 2 && dealerValue === 21);
+      const summaries = [];
+      state.hands.forEach((hand, index) => {
+        if (hand.surrendered) return;
+        const value = total(hand.cards).value;
+        let result;
+        if (value > 21) result = '爆牌';
+        else if (dealerBJ && isBlackjack(hand)) { result = '平手'; state.bankroll += hand.bet; }
+        else if (dealerBJ) result = '莊家 Blackjack';
+        else if (isBlackjack(hand)) { result = 'Blackjack！'; state.bankroll += hand.bet * 2.5; }
+        else if (dealerValue > 21 || value > dealerValue) { result = '勝'; state.bankroll += hand.bet * 2; }
+        else if (value === dealerValue) { result = '平手'; state.bankroll += hand.bet; }
+        else result = '負';
+        hand.result = result; summaries.push(state.hands.length > 1 ? `第 ${index + 1} 手${result}` : result);
+      });
+      const results = state.hands.filter(hand => !hand.surrendered).map(hand => hand.result);
+      const playerWins = results.every(result => result === '勝' || result === 'Blackjack！');
+      const playerLoses = results.every(result => ['負', '爆牌', '莊家 Blackjack'].includes(result));
+      const allPush = results.every(result => result === '平手');
+      state.dealerResult = playerWins ? '負' : playerLoses ? '勝' : allPush ? '平手' : '各有勝負';
+      const dealerText = dealerBJ ? '莊家 Blackjack' : dealerValue > 21 ? `莊家 ${dealerValue} 點爆牌` : `莊家 ${dealerValue} 點`;
+      const playerSummary = summaries.join('、') || '本局結束';
+      endRound(`${dealerText}｜${playerSummary}`);
+    }
+    function endRound(message) {
+      state.phase = 'roundOver';
+      setMessage(message);
+      render();
+    }
+    function nextRound() {
+      if (state.bankroll <= 0) { resetGame(); return; }
+      state.bet = 0; state.hands = []; state.dealer = []; state.dealerResult = ''; state.insurance = 0; state.phase = 'betting';
+      setMessage('調整下注後開始下一局'); render();
+    }
+    function resetGame() { state.bankroll = 5000; state.bet = 0; state.hands = []; state.dealer = []; state.dealerResult = ''; state.phase = 'betting'; buildShoe(); setMessage('新牌靴已洗好，請下注'); render(); }
+
+    function unlockGame() {
+      document.body.classList.remove('locked');
+      $('lockScreen').hidden = true;
+      try { sessionStorage.setItem('blackjackUnlocked', 'yes'); } catch (error) {}
+    }
+    try {
+      if (sessionStorage.getItem('blackjackUnlocked') === 'yes') unlockGame();
+    } catch (error) {}
+    $('lockForm').addEventListener('submit', event => {
+      event.preventDefault();
+      if ($('lockPassword').value === '5555') {
+        $('lockError').textContent = '';
+        unlockGame();
+      } else {
+        $('lockError').textContent = '密碼錯誤，請重新輸入';
+        $('lockPassword').value = '';
+        $('lockPassword').focus();
+      }
+    });
+
+    document.querySelectorAll('.chip').forEach(button => button.addEventListener('click', () => addBet(Number(button.dataset.value))));
+    $('confirmBet').addEventListener('click', confirmBet);
+    $('hitButton').addEventListener('click', hit); $('standButton').addEventListener('click', stand);
+    $('doubleButton').addEventListener('click', doubleDown); $('splitButton').addEventListener('click', split); $('surrenderButton').addEventListener('click', surrender);
+    $('insuranceYes').addEventListener('click', () => decideInsurance(true)); $('insuranceNo').addEventListener('click', () => decideInsurance(false));
+    $('nextButton').addEventListener('click', nextRound); $('deckCount').addEventListener('change', resetGame);
+    buildShoe(); render();
+  </script>
+</body>
+</html>
